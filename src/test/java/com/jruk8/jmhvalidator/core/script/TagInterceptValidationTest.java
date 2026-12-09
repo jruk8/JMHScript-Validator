@@ -33,6 +33,15 @@ class TagInterceptValidationTest {
     }
 
     @Test
+    void literalColorHexFails() {
+        assertEquals("Tag <intercept> color wants [color, hex] with 6 hex chars.",
+                TagIntercept.opError("intercept", "[leather_helmet, 1, [color, red]]")
+                        .orElseThrow());
+        assertTrue(TagIntercept.opError("intercept", "[leather_helmet, 1, [color, 9CBDF7]]")
+                .isEmpty());
+    }
+
+    @Test
     void quotedCommasSurviveThePayload() {
         assertTrue(TagIntercept.opError("intercept", "[dirt, 64, 'a={},b={}']").isEmpty());
         String overlong = "[dirt, 1, [tag, \"" + "x".repeat(60) + "," + "y".repeat(60)
