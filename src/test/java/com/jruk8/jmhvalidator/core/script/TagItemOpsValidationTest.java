@@ -3,6 +3,7 @@ package com.jruk8.jmhvalidator.core.script;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -68,6 +69,63 @@ class TagItemOpsValidationTest {
                         + "]").orElseThrow());
         assertTrue(TagItemOps.opError("give", "Steve,[dirt, 1, [tag, <setting:x>]]")
                 .isEmpty());
+    }
+
+    @Test
+    void literalColorHexPassesOnPayloads() {
+        assertTrue(TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, 9CBDF7]]")
+                .isEmpty());
+        assertTrue(TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, #9cbdf7]]")
+                .isEmpty());
+        assertTrue(TagItemOps.opError("dropitem",
+                "[0,64,0,world,0,0],[potion, 1, [color, ff00FF]]").isEmpty());
+    }
+
+    @Test
+    void literalColorHexFailsOnPayloads() {
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, red]]")
+                        .orElseThrow());
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, 9CBDF]]")
+                        .orElseThrow());
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, 9CBDF700]]")
+                        .orElseThrow());
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, 0x9CBDF7]]")
+                        .orElseThrow());
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, fff]]")
+                        .orElseThrow());
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, ]]")
+                        .orElseThrow());
+        assertEquals("Tag <give> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, [9C, BD]]]")
+                        .orElseThrow());
+        assertEquals("Tag <dropitem> color wants [color, hex] with 6 hex chars.",
+                TagItemOps.opError("dropitem", "[0,64,0,world,0,0],[potion, 1, [color, red]]")
+                        .orElseThrow());
+    }
+
+    @Test
+    void colorDynamicAbstainsForRuntime() {
+        assertTrue(TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, ?]]")
+                .isEmpty());
+        assertTrue(TagItemOps.opError("give", "Steve,[leather_helmet, 1, [color, <setting:x>]]")
+                .isEmpty());
+    }
+
+    @Test
+    void colorHexRule() {
+        assertTrue(TagItemOps.validColorHex("9CBDF7"));
+        assertTrue(TagItemOps.validColorHex("#9cbdf7"));
+        assertFalse(TagItemOps.validColorHex(null));
+        assertFalse(TagItemOps.validColorHex(""));
+        assertFalse(TagItemOps.validColorHex("#"));
+        assertFalse(TagItemOps.validColorHex("+12345"));
+        assertFalse(TagItemOps.validColorHex("0x9CBDF7"));
     }
 
     @Test
