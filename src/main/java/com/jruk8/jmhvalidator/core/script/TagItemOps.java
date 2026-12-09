@@ -60,7 +60,11 @@ public final class TagItemOps {
             }
         }
         if ("give".equals(name)) {
-            return tagLengthError(name, parts.get(1));
+            Optional<String> length = tagLengthError(name, parts.get(1));
+            if (length.isPresent()) {
+                return length;
+            }
+            return colorError(name, parts.get(1));
         }
         return Optional.empty();
     }
@@ -91,7 +95,11 @@ public final class TagItemOps {
                 return Optional.of("Tag <dropitem> mixes quotes.");
             }
         }
-        return tagLengthError(name, parts.get(1));
+        Optional<String> length = tagLengthError(name, parts.get(1));
+        if (length.isPresent()) {
+            return length;
+        }
+        return colorError(name, parts.get(1));
     }
 
     /**
@@ -132,6 +140,74 @@ public final class TagItemOps {
         }
         List<String> pair = splitItems(item);
         return pair.size() == 2 && "tag".equalsIgnoreCase(unquoted(pair.get(0)).strip());
+    }
+
+    /**
+     * Literal JMH color values outside the 6-hex rule fail; payloads
+     * holding nested tags or masked values abstain for runtime. Shared
+     * with the intercept shape check and the summon equipment check.
+     */
+    static Optional<String> colorError(String name, String payload) {
+        if (payload == null || payload.contains("<") || payload.contains(">")
+                || payload.contains("?")) {
+            return Optional.empty();
+        }
+        if (badColor(payload)) {
+            return Optional.of("Tag <" + name + "> color wants [color, hex] with 6 hex chars.");
+        }
+        return Optional.empty();
+    }
+
+    /** True when any literal [color, value] pair breaks the hex rule. */
+    private static boolean badColor(String payload) {
+        for (String item : splitItems(payload)) {
+            if (isColorPair(item)) {
+                String value = splitItems(item).get(1);
+                if (TagLists.isList(value.strip()) || !validColorHex(unquoted(value))) {
+                    return true;
+                }
+            } else if (TagLists.isList(item) && badColor(item)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True for a two-element list headed by the color key. */
+    private static boolean isColorPair(String item) {
+        if (!TagLists.isList(item)) {
+            return false;
+        }
+        List<String> pair = splitItems(item);
+        return pair.size() == 2 && "color".equalsIgnoreCase(unquoted(pair.get(0)).strip());
+    }
+
+    /**
+     * Strict hex rule behind JMH item colors, mirroring the engine icon
+     * rule: one optional `#`, then exactly 6 ASCII hex digits. Null and
+     * blank read invalid.
+     */
+    static boolean validColorHex(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String hex = raw.strip();
+        if (hex.startsWith("#")) {
+            hex = hex.substring(1);
+        }
+        if (hex.length() != 6) {
+            return false;
+        }
+        for (int index = 0; index < 6; index++) {
+            char digit = hex.charAt(index);
+            boolean hexDigit = digit >= '0' && digit <= '9'
+                    || digit >= 'a' && digit <= 'f'
+                    || digit >= 'A' && digit <= 'F';
+            if (!hexDigit) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Quote-aware inner split: commas inside quotes never split. */

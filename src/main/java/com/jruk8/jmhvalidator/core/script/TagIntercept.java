@@ -31,7 +31,11 @@ public final class TagIntercept {
         if (parts.size() != 1) {
             return Optional.of("Tag <intercept> needs 1 arg like " + example() + ".");
         }
-        return TagItemOps.tagLengthError("intercept", parts.get(0));
+        Optional<String> length = TagItemOps.tagLengthError("intercept", parts.get(0));
+        if (length.isPresent()) {
+            return length;
+        }
+        return TagItemOps.colorError("intercept", parts.get(0));
     }
 
     public static String example() {
